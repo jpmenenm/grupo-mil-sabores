@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grupo Mil Sabores - Prototipo home v4</title>
+<meta name="claude:search" content="Prototipo navegable de la home de un grupo gastronómico chileno, con animaciones GSAP y ScrollTrigger: cortina de entrada, nombre gigante que se revela letra a letra, paralaje, textos que se oscurecen al scroll, carrusel de logos sensible a la velocidad de scroll, lista de marcas por cocina con vista previa, rutas por audiencia y formulario de contacto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+/* El modo animado solo se activa si GSAP cargó y el usuario no pidió menos movimiento.
+   Sin eso, la página es 100% visible y funcional (mejora progresiva). */
+(function(){
+  var rm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(window.gsap&&window.ScrollTrigger&&!rm)document.documentElement.classList.add('js');
+})();
+</script>
+<style>
+:root{
+  --bg:#fff; --ink:#111; --soft:#5c5c5c; --line:#dedede; --wash:#f4f4f2; --punto:#e3205c;
+  --serif:'Newsreader',Georgia,'Times New Roman',serif;
+  /* Curva propia de los enlaces de Kinn (medida en su sitio): .3s cubic-bezier(.22,.61,.36,1) */
+  --kinn:cubic-bezier(.22,.61,.36,1);
+  --ease:cubic-bezier(.32,.72,0,1);
+  --pad:clamp(16px,1.7vw,26px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+html:not(.js){scroll-behavior:smooth}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.45 var(--serif);font-optical-sizing:auto;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--punto);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:#111;color:#fff;padding:8px 14px;border-radius:999px;z-index:200}
+.skip:focus{left:8px}
+
+/* ---------- CORTINA (se anima con GSAP) ---------- */
+.curtain{display:none}
+.js .curtain{position:fixed;inset:0;z-index:100;background:var(--punto);display:grid;place-items:center}
+.curtain img{width:clamp(150px,18vw,230px)}
+
+/* ---------- CABECERA ---------- */
+.head{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:14px var(--pad);color:var(--ink);transition:color .5s var(--ease)}
+.head:not(.on-dark){background:linear-gradient(#fff 62%,rgba(255,255,255,0));padding-bottom:28px}
+.head.on-dark{color:#fff}
+.head .logo{position:relative;display:block;height:34px;width:132px}
+.head .logo img{position:absolute;left:0;top:0;height:34px;width:auto;transition:opacity .5s var(--ease)}
+.head .logo .l-white{opacity:0}
+.head.on-dark .logo .l-dark{opacity:0}
+.head.on-dark .logo .l-white{opacity:1}
+.js .head .logo{opacity:0}   /* como Kinn: el logo chico aparece cuando el nombre gigante ya salió */
+.head nav{display:flex;gap:clamp(18px,2vw,32px);align-items:center}
+.head nav a.lnk{position:relative;padding:4px 0}
+.head nav a.lnk:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .3s var(--kinn)}
+.head nav a.lnk:hover:after,.head nav a.lnk.cur:after{transform:scaleX(1);transform-origin:left}
+.head .lang{opacity:.7;font-size:15px}
+.nav-cta{border:1px solid currentColor;border-radius:999px;padding:5px 18px;transition:background .3s var(--kinn),color .3s var(--kinn)}
+.head:not(.on-dark) .nav-cta:hover{background:var(--ink);color:#fff}
+.head.on-dark .nav-cta:hover{background:#fff;color:var(--ink)}
+.menu-btn{display:none;background:none;border:0;cursor:pointer;padding:10px 0}
+.overlay{position:fixed;inset:0;z-index:45;background:#fff;padding:96px var(--pad) 40px;display:flex;flex-direction:column;gap:4px;opacity:0;visibility:hidden;transition:opacity .5s var(--ease),visibility .5s}
+.menu-open .overlay{opacity:1;visibility:visible}
+.menu-open .head{color:var(--ink);background:none}
+.menu-open .head .logo{opacity:1!important}
+.menu-open .head .logo .l-dark{opacity:1}.menu-open .head .logo .l-white{opacity:0}
+.overlay a{font-size:clamp(38px,11vw,60px);line-height:1.15;transform:translateY(30px);opacity:0;transition:transform .9s var(--ease),opacity .9s var(--ease)}
+.menu-open .overlay a{transform:none;opacity:1}
+.menu-open .overlay a:nth-child(1){transition-delay:.1s}.menu-open .overlay a:nth-child(2){transition-delay:.16s}.menu-open .overlay a:nth-child(3){transition-delay:.22s}.menu-open .overlay a:nth-child(4){transition-delay:.28s}
+
+/* ---------- HERO ---------- */
+.hero-img{position:relative;height:100svh;min-height:460px;overflow:hidden;background:#d9dde2}
+.hero-stack{position:absolute;left:0;top:-12%;width:100%;height:124%;will-change:transform}
+.fr{position:absolute;inset:0;display:block}
+.fr+.fr{opacity:0}
+.fr img{width:100%;height:100%;object-fit:cover;will-change:transform}
+.hero-play{position:absolute;left:var(--pad);bottom:14px;z-index:2;display:none;align-items:center;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:999px;padding:7px 16px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .3s var(--kinn)}
+.js .hero-play{display:inline-flex}
+.hero-play:hover{background:rgba(0,0,0,.7)}
+.hero-img:before{content:"";position:absolute;inset:0 0 auto 0;height:160px;background:linear-gradient(rgba(0,0,0,.38),transparent);z-index:1;pointer-events:none}
+.hero-img:after{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(transparent,rgba(0,0,0,.5));z-index:1;pointer-events:none;display:none}
+.js .hero-img:after{display:block}
+.wmw{position:relative}
+.wm-w{display:none;color:#fff}
+.js .wmw{height:var(--wmh,12.6vw)}
+.js .wmw .wordmark{position:absolute;left:0;right:0;top:calc(var(--wmh,12.6vw)*-1);margin:0;will-change:transform;z-index:3}
+.js .wm-w{display:block}
+.js .hero-play,.js .hero-cap{bottom:calc(var(--wmh,12.6vw) + 22px)}
+.hero-cap{position:absolute;right:var(--pad);bottom:16px;color:#fff;font-size:14px;z-index:2;text-shadow:0 1px 12px rgba(0,0,0,.45)}
+.wordmark{padding:.08em var(--pad) 0;font-weight:500;letter-spacing:-.03em;line-height:.92;white-space:nowrap;font-size:12.6vw;margin-top:.4vw;overflow:hidden}
+.wordmark .in{display:inline-block}
+.ch{display:inline-block;will-change:transform}
+.hero-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;padding:clamp(18px,2vw,30px) var(--pad) 0}
+.hero-row p{max-width:34ch;font-size:clamp(18px,1.5vw,22px);line-height:1.3;color:var(--soft)}
+.js .hr{opacity:0}
+
+/* ---------- PÍLDORAS (relleno desde abajo) ---------- */
+.pill{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;padding:9px 24px;border-radius:999px;border:1px solid var(--ink);background:transparent;cursor:pointer;font-size:15px;letter-spacing:.06em;text-transform:uppercase;line-height:1.5;white-space:nowrap;transition:color .3s var(--kinn),border-color .3s var(--kinn)}
+.pill:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);transform:translateY(101%);transition:transform .45s var(--kinn)}
+.pill:hover{color:#fff}
+.pill:hover:before{transform:none}
+.pill:active{transform:scale(.97)}
+.pill.solid{background:var(--ink);color:#fff}
+.pill.solid:before{background:var(--punto)}
+.pill.solid:hover{border-color:var(--punto)}
+
+/* ---------- INTRO ---------- */
+.intro{padding:clamp(88px,12vw,190px) var(--pad) clamp(56px,7vw,100px);display:grid;grid-template-columns:repeat(12,1fr);gap:0 var(--pad)}
+.intro .col{grid-column:1/span 8}
+.statement{font-size:clamp(25px,2.7vw,44px);line-height:1.18;letter-spacing:-.012em;font-weight:400}
+.js .statement .w{color:#cfcfcf}
+
+/* ---------- LOGOS ---------- */
+.brands{padding:clamp(34px,4vw,56px) 0;border-block:1px solid var(--line);overflow:hidden}
+.track{display:flex;width:max-content;animation:run 80s linear infinite}
+.js .track{animation:none}
+.track .item{height:78px;width:150px;display:grid;place-items:center;padding:0 22px;flex:none}
+.track img{max-height:62px;max-width:100%;width:auto;filter:grayscale(1) contrast(1.15);opacity:.78;transition:opacity .3s var(--kinn),filter .3s var(--kinn)}
+.track .item:hover img{filter:none;opacity:1}
+@keyframes run{to{transform:translateX(-50%)}}
+
+/* ---------- CIFRAS ---------- */
+.stats{padding:clamp(90px,11vw,170px) var(--pad) clamp(70px,9vw,130px);display:grid;grid-template-columns:repeat(12,1fr);gap:0 var(--pad);align-items:start}
+.stats .fig{grid-column:1/span 4}
+.stats .fig .box{aspect-ratio:4/5}
+.stats .body{grid-column:6/span 7}
+.stats h2{font-size:clamp(34px,4.4vw,72px);line-height:1.02;letter-spacing:-.03em;font-weight:400;max-width:13ch}
+.stats .lead{margin-top:clamp(18px,1.8vw,28px);max-width:40ch;font-size:clamp(17px,1.35vw,20px);line-height:1.4;color:var(--soft)}
+.ledger{margin-top:clamp(44px,6vw,96px)}
+.lrow{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 var(--pad);align-items:end;padding:clamp(18px,1.8vw,26px) 0 clamp(20px,2vw,30px);--s:1}
+.lrow:before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--ink);transform:scaleX(var(--s));transform-origin:left}
+.lrow:last-child:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line)}
+.lrow .n{font-size:clamp(68px,8.6vw,142px);line-height:.88;letter-spacing:-.045em;font-variant-numeric:lining-nums tabular-nums;transition:transform .6s var(--kinn),color .3s var(--kinn)}
+.lrow .n sup{font-size:.3em;vertical-align:top;position:relative;top:.16em;margin-right:.06em;letter-spacing:0;color:var(--soft)}
+.lrow .lb{font-size:clamp(18px,1.6vw,24px);line-height:1.2;letter-spacing:-.01em;padding-bottom:.4em}
+.lrow .lb small{display:block;margin-top:6px;font-size:15px;color:var(--soft);letter-spacing:0}
+.lrow:hover .n{transform:translateX(10px)}
+.stats .nota{margin-top:26px;font-size:14px;color:var(--soft)}
+
+/* ---------- TÍTULOS CON MÁSCARA ---------- */
+.wm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}
+.wi{display:inline-block;will-change:transform}
+
+/* ---------- MARCAS POR COCINA ---------- */
+.cuisines{padding:0 var(--pad) clamp(80px,10vw,150px)}
+.sec-head{margin-bottom:clamp(18px,2.4vw,34px)}
+.sec-head h2,.paths .lead h2,.contact .lead h2{font-weight:400;letter-spacing:-.025em;line-height:1}
+.sec-head h2,.paths .lead h2{font-size:clamp(34px,4.4vw,68px)}
+.rows{border-top:1px solid var(--ink)}
+.row{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--pad);align-items:center;padding:clamp(18px,2vw,28px) 0;--s:1;transition:color .3s var(--kinn)}
+.row:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);transform:scaleX(var(--s));transform-origin:left}
+.row h3{font-weight:400;font-size:clamp(30px,3.6vw,56px);letter-spacing:-.02em;line-height:1.05;transition:transform .6s var(--kinn),color .3s var(--kinn)}
+.row .bs{display:flex;flex-wrap:wrap;gap:6px 22px}
+.row .b{color:var(--soft);font-size:clamp(17px,1.5vw,21px);line-height:1.3;padding-bottom:2px;border-bottom:1px solid transparent;transition:color .3s var(--kinn),border-color .3s var(--kinn)}
+.row .thumb{display:none;width:64px;height:64px;object-fit:cover}
+.rows:hover .row h3,.rows:hover .row .b{color:#b4b4b4}
+.rows .row:hover h3{color:var(--ink)}
+.rows .row:hover .b{color:var(--soft)}
+.rows .row .b:hover{color:var(--ink);border-color:var(--ink)}
+.row:hover h3{transform:translateX(10px)}
+.preview{position:fixed;left:0;top:0;width:min(26vw,380px);aspect-ratio:4/5;z-index:30;pointer-events:none;opacity:0;overflow:hidden;background:var(--wash)}
+.preview .pi{position:absolute;inset:0;opacity:0;transition:opacity .35s var(--kinn)}
+.preview .pi.on{opacity:1}
+.preview .pi img{width:100%;height:100%;object-fit:cover}
+.preview .pi.lg{display:grid;place-items:center;padding:24px}
+.preview .pi.lg img{width:auto;height:auto;max-height:50%;object-fit:contain;filter:grayscale(1)}
+
+/* ---------- PAR ASIMÉTRICO ---------- */
+.pair{padding:0 var(--pad) clamp(80px,10vw,150px);display:grid;grid-template-columns:repeat(12,1fr);gap:0 var(--pad);align-items:start}
+.fig .box{overflow:hidden;background:#eee}
+.fig img{width:100%;height:100%;object-fit:cover}
+.fig figcaption{display:flex;justify-content:space-between;gap:16px;margin-top:10px;font-size:14px;color:var(--soft)}
+.pair .f1{grid-column:1/span 4}.pair .f1 .box{aspect-ratio:3/4}
+.pair .f2{grid-column:6/span 7;margin-top:clamp(60px,12vw,200px)}.pair .f2 .box{aspect-ratio:3/2}
+
+/* ---------- RUTAS POR AUDIENCIA ---------- */
+.paths{padding:0 var(--pad) clamp(80px,10vw,150px);display:grid;grid-template-columns:repeat(12,1fr);gap:0 var(--pad)}
+.paths .lead{grid-column:1/span 5;position:sticky;top:110px;align-self:start}
+.paths .lead p{margin-top:18px;max-width:34ch;color:var(--soft);font-size:18px}
+.paths .acc{grid-column:7/span 6;border-top:1px solid var(--ink)}
+.acc-item{border-bottom:1px solid var(--line)}
+.sum{width:100%;background:none;border:0;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 0;font-size:clamp(24px,2.4vw,36px);letter-spacing:-.015em;line-height:1.1}
+.sum .pm{position:relative;width:18px;height:18px;flex:none}
+.sum .pm:before,.sum .pm:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:currentColor;transition:transform .5s var(--kinn)}
+.sum .pm:after{transform:rotate(90deg)}
+.acc-item.open .sum .pm:after{transform:rotate(0)}
+.panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--kinn)}
+.acc-item.open .panel{grid-template-rows:1fr}
+.panel>div{min-height:0;overflow:hidden}
+.panel .body{padding:0 0 26px;max-width:46ch;color:var(--soft);font-size:18px}
+.panel .body a{display:inline-block;margin-top:14px;color:var(--ink);border-bottom:1px solid var(--ink);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+
+/* ---------- IMAGEN ANCHA ---------- */
+.wide{position:relative;height:min(78vh,760px);overflow:hidden;margin:0 0 clamp(80px,10vw,150px);background:#222}
+.wide img{position:absolute;left:0;top:-10%;width:100%;height:120%;object-fit:cover;object-position:50% 45%;will-change:transform}
+.wide:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.6))}
+.wide .t{position:absolute;left:var(--pad);right:var(--pad);bottom:clamp(20px,3vw,44px);z-index:2;color:#fff;font-size:clamp(28px,4vw,62px);line-height:1.05;letter-spacing:-.02em;max-width:18ch}
+.wide small{position:absolute;right:var(--pad);top:clamp(80px,9vw,110px);z-index:2;color:#fff;font-size:14px;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+
+/* ---------- CONTACTO ---------- */
+.contact{padding:0 var(--pad) clamp(70px,9vw,140px);display:grid;grid-template-columns:repeat(12,1fr);gap:0 var(--pad)}
+.contact .lead{grid-column:1/span 5}
+.contact .lead h2{font-size:clamp(38px,5vw,80px)}
+.contact .lead p{margin-top:18px;max-width:32ch;color:var(--soft);font-size:18px}
+form{grid-column:7/span 6}
+.fields{display:grid;gap:22px}
+fieldset{border:0}
+legend,label.l{font-size:15px;color:var(--ink);margin-bottom:8px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label{display:inline-block;padding:9px 18px;border-radius:999px;border:1px solid var(--ink);cursor:pointer;font-size:15px;transition:background .3s var(--kinn),color .3s var(--kinn)}
+.chips input:checked + label{background:var(--ink);color:#fff}
+.chips input:focus-visible + label{outline:2px solid var(--punto);outline-offset:3px}
+.f2c{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.fld{position:relative}
+.fld input,.fld textarea{width:100%;border:0;border-bottom:1px solid var(--ink);background:transparent;padding:8px 0 10px;font-size:19px;border-radius:0;outline:0}
+.fld:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--punto);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--kinn)}
+.fld:focus-within:after{transform:scaleX(1)}
+.fld.bad:after{background:#b3002f;transform:scaleX(1)}
+.fld textarea{min-height:110px;resize:vertical;display:block}
+.fld input::placeholder,.fld textarea::placeholder{color:#6b6b6b}
+.err{display:none;margin-top:6px;font-size:14px;color:#b3002f}
+.fld.bad .err{display:block}
+.send-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.help{font-size:14px;color:var(--soft)}
+.ok{display:none;padding:22px 0;border-top:1px solid var(--ink);font-size:22px;line-height:1.3}
+form.sent .ok{display:block}
+form.sent .fields{display:none}
+
+/* ---------- PIE ---------- */
+.foot-wrap{padding:0 var(--pad);border-top:1px solid var(--line)}
+.foot{display:grid;grid-template-columns:repeat(12,1fr);gap:24px var(--pad);padding:clamp(40px,5vw,70px) 0 22px;font-size:16px}
+.foot .c1{grid-column:1/span 5;color:var(--soft)}
+.foot .c2{grid-column:7/span 3}.foot .c3{grid-column:10/span 3}
+.foot a{display:block;padding:2px 0}.foot a:hover{text-decoration:underline}
+.foot .h{color:var(--soft);margin-bottom:6px}
+.bigmark{font-weight:500;letter-spacing:-.03em;line-height:.92;white-space:nowrap;font-size:12.6vw;overflow:hidden;margin:0 calc(var(--pad)*-1);padding:.1em var(--pad) 0}
+.legal{display:flex;justify-content:space-between;gap:16px;padding:16px 0 22px;font-size:13px;color:var(--soft);flex-wrap:wrap}
+
+.js .rv{opacity:0}
+
+@media (prefers-reduced-motion:reduce){
+  .track{animation:none}
+  .panel,.sum .pm:before,.sum .pm:after{transition:none}
+}
+
+/* ---------- RESPONSIVO ---------- */
+@media (max-width:900px){
+  .head nav{display:none}
+  .menu-btn{display:block}
+  .hero-img{height:86svh}
+  .intro .col{grid-column:1/-1}
+  .row{grid-template-columns:1fr auto;gap:6px 14px}
+  .row .bs{grid-column:1;grid-row:2}
+  .row .thumb{display:block;grid-column:2;grid-row:1/span 2}
+  .preview{display:none}
+  .pair .f1{grid-column:1/span 8}
+  .pair .f2{grid-column:1/-1;grid-row:2;margin-top:34px}
+  .stats .body{grid-column:1/-1}.stats .fig{grid-column:1/span 9;grid-row:2;margin-top:48px}
+  .lrow{grid-template-columns:1fr;gap:8px}.lrow .lb{padding-bottom:0}
+  .paths .lead,.paths .acc,.contact .lead,form{grid-column:1/-1;position:static}
+  .paths .acc{margin-top:30px}
+  form{margin-top:34px}
+  .wide{height:62vh}
+  .foot .c1{grid-column:1/-1}.foot .c2{grid-column:1/span 6}.foot .c3{grid-column:7/span 6}
+}
+@media (max-width:520px){
+  .f2c{grid-template-columns:1fr}
+  .hero-row .pill{width:100%}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="curtain" id="curtain" aria-hidden="true"><img src="img/logo-gms-blanco.png" alt=""></div>
+
+<header class="head on-dark" id="head">
+  <a class="logo" id="logo" href="#top" aria-label="Grupo Mil Sabores, inicio"><img class="l-dark" src="img/logo-gms.webp" alt="Grupo Mil Sabores"><img class="l-white" src="img/logo-gms-blanco.png" alt="" aria-hidden="true"></a>
+  <nav aria-label="Principal" id="nav">
+    <a class="lnk" href="#nosotros">Nosotros</a><a class="lnk" href="#marcas">Marcas</a><a class="lnk" href="#alianzas">Alianzas</a><span class="lang">ES / EN</span><a class="nav-cta" href="#contacto">Contacto</a>
+  </nav>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="overlay">Menú</button>
+</header>
+<div class="overlay" id="overlay" aria-hidden="true">
+  <a href="#nosotros">Nosotros</a><a href="#marcas">Marcas</a><a href="#alianzas">Alianzas</a><a href="#contacto">Contacto</a>
+</div>
+
+<main id="main">
+  <span id="top"></span>
+  <section aria-label="Inicio">
+    <div class="hero-img" id="heroImg">
+      <div class="hero-stack" id="stack" role="img" aria-label="Platos de las marcas del grupo, en una secuencia de fotografías">
+        <picture class="fr" data-brand="La Mar"><source media="(max-width:900px)" srcset="img/hero/m01.jpg"><img src="img/hero/h01.jpg" alt="" width="1920" height="1080"></picture>
+      </div>
+      <button class="hero-play hr" id="heroPlay" type="button" aria-pressed="false">Pausar</button>
+      <span class="hero-cap hr" id="heroCap" aria-hidden="true">La Mar</span>
+    </div>
+    <div class="wmw" id="wmw"><h1 class="wordmark" id="wordmark" aria-label="Grupo Mil Sabores"><span class="in" id="wmText">Grupo Mil Sabores</span></h1></div>
+    <div class="hero-row">
+      <p class="hr">Marcas gastronómicas con identidad propia, en Chile, Perú y Miami.</p>
+      <a class="pill solid hr magnetic" href="#marcas">Ver marcas</a>
+    </div>
+  </section>
+
+  <section class="intro" id="nosotros">
+    <div class="col">
+      <p class="statement" data-words>Reunimos marcas gastronómicas con identidad propia bajo una misma forma de recibir. Elegimos con criterio, instalamos con método y cuidamos cada mesa como si fuera la primera.</p>
+    </div>
+  </section>
+
+  <section class="brands" id="brands" aria-label="Logos de nuestras marcas">
+    <div class="track" id="logoTrack">
+      <div class="item"><img src="img/marcas/la-mar.png" alt="La Mar"></div>
+      <div class="item"><img src="img/marcas/osaka.png" alt="Osaka"></div>
+      <div class="item"><img src="img/marcas/panchita.png" alt="Panchita"></div>
+      <div class="item"><img src="img/marcas/tanta.png" alt="Tanta"></div>
+      <div class="item"><img src="img/marcas/muu-steak.png" alt="Muu Steak"></div>
+      <div class="item"><img src="img/marcas/mamma-mia.png" alt="Mamma Mia"></div>
+      <div class="item"><img src="img/marcas/meson-del-marinero.png" alt="Mesón del Marinero"></div>
+      <div class="item"><img src="img/marcas/kairos-garden.png" alt="Kairos Garden"></div>
+      <div class="item"><img src="img/marcas/la-piazza.png" alt="La Piazza"></div>
+      <div class="item"><img src="img/marcas/siete-cortes.png" alt="Siete Cortes"></div>
+      <div class="item"><img src="img/marcas/la-sanguchera.png" alt="La Sanguchera"></div>
+      <div class="item"><img src="img/marcas/dulce-luna.png" alt="Dulce Luna"></div>
+      <div class="item"><img src="img/marcas/lady-focaccia.png" alt="Lady Focaccia"></div>
+      <div class="item"><img src="img/marcas/mila.png" alt="Milá"></div>
+      <div class="item"><img src="img/marcas/el-bodegon.png" alt="El Bodegón de Lima"></div>
+      <div class="item"><img src="img/marcas/jalisco.png" alt="Jalisco"></div>
+      <div class="item"><img src="img/marcas/barra-chalaca.png" alt="Barra Chalaca"></div>
+      <div class="item"><img src="img/marcas/frida-kahlo.png" alt="Frida Kahlo"></div>
+      <div class="item"><img src="img/marcas/havanna.png" alt="Havanna"></div>
+      <div class="item"><img src="img/marcas/enrique-tomas.png" alt="Enrique Tomás"></div>
+      <div class="item"><img src="img/marcas/mooi.png" alt="Mooi"></div>
+      <div class="item"><img src="img/marcas/muu-grill.png" alt="Muu Grill"></div>
+      <div class="item"><img src="img/marcas/sky-300.png" alt="Sky 300 Bar &amp; Coffee"></div>
+      <div class="item"><img src="img/marcas/fuente-suiza.png" alt="Fuente Suiza"></div>
+      <div class="item"><img src="img/marcas/la-argentina.png" alt="Pizzería La Argentina"></div>
+      <div class="item"><img src="img/marcas/el-japones.png" alt="El Japonés"></div>
+      <div class="item"><img src="img/marcas/badass.png" alt="Badass"></div>
+      <div class="item"><img src="img/marcas/take-a-wok.png" alt="Take a Wok"></div>
+      <div class="item"><img src="img/marcas/udon.png" alt="Udon"></div>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="Cifras del grupo">
+    <figure class="fig" data-par="0.5"><div class="box ir"><img src="img/hero/m09.jpg" alt="Tabla de sashimi y mariscos con humo, plato de Escondido by Japonés" loading="lazy"></div><figcaption><span>Escondido by Japonés</span><span>Cocina nikkei</span></figcaption></figure>
+    <div class="body">
+      <h2 data-split>Una red que ya está en operación.</h2>
+      <p class="lead rv">Marcas propias y de franquicia, presentes en tres países, que comparten una misma forma de recibir.</p>
+      <div class="ledger">
+        <div class="lrow" data-line><div class="n"><sup>+</sup><span data-count="135">135</span></div><p class="lb rv">restaurantes en operación</p></div>
+        <div class="lrow" data-line><div class="n"><sup>+</sup><span data-count="30">30</span></div><p class="lb rv">marcas propias y de franquicia</p></div>
+        <div class="lrow" data-line><div class="n"><sup style="visibility:hidden" aria-hidden="true">+</sup><span data-count="3">3</span></div><p class="lb rv">países con presencia<small>Chile, Perú y Miami</small></p></div>
+      </div>
+      <p class="nota rv">Cifras por confirmar con el cliente, diciembre 2026.</p>
+    </div>
+  </section>
+
+  <section class="cuisines" id="marcas">
+    <div class="sec-head"><h2 data-split>Marcas por cocina</h2></div>
+    <div class="rows" id="rows">
+      <div class="row"><h3>Peruana</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/la-mar-1.jpg">La Mar</a><a class="b" href="#marcas" data-img="img/marcas-fotos/panchita-1.jpg">Panchita</a><a class="b" href="#marcas" data-img="img/marcas-fotos/tanta-1.jpg">Tanta</a><a class="b" href="#marcas" data-img="img/marcas-fotos/barra-chalaca-1.jpg">Barra Chalaca</a><a class="b" href="#marcas" data-img="img/marcas-fotos/el-bodegon-1.jpg">El Bodegón de Lima</a></div><img class="thumb" src="img/marcas-fotos/la-mar-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Nikkei y asiática</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/osaka-1.jpg">Osaka</a><a class="b" href="#marcas" data-img="img/marcas-fotos/el-japones-1.jpg">El Japonés</a><a class="b" href="#marcas" data-img="img/marcas-fotos/take-a-wok-1.jpg">Take a Wok</a><a class="b" href="#marcas" data-img="img/marcas-fotos/udon-asian-food-2.jpg">Udon Asian Food</a></div><img class="thumb" src="img/marcas-fotos/osaka-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Mexicana</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/jalisco-1.jpg">Jalisco</a><a class="b" href="#marcas" data-img="img/marcas-fotos/frida-kahlo-1.jpg">Frida Kahlo</a></div><img class="thumb" src="img/marcas-fotos/jalisco-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Italiana</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/mamma-mia-1.jpg">Mamma Mia</a><a class="b" href="#marcas" data-img="img/marcas-fotos/la-piazza-1.jpg">La Piazza</a><a class="b" href="#marcas" data-img="img/marcas-fotos/lady-focaccia-1.jpg">Lady Focaccia</a></div><img class="thumb" src="img/marcas-fotos/mamma-mia-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Carnes y parrilla</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/muu-steak-1.jpg">Muu Steak</a><a class="b" href="#marcas" data-img="img/marcas-fotos/muu-grill-1.jpg">Muu Grill</a><a class="b" href="#marcas" data-img="img/marcas-fotos/siete-cortes-1.jpg">Siete Cortes</a></div><img class="thumb" src="img/marcas-fotos/muu-steak-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Argentina</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/la-argentina-1.jpg">La Argentina</a><a class="b" href="#marcas" data-img="img/marcas-fotos/mila-1.jpg">Milá</a></div><img class="thumb" src="img/marcas-fotos/la-argentina-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Chilena y de barrio</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/fuente-suiza-1.jpg">Fuente Suiza</a><a class="b" href="#marcas" data-img="img/marcas-fotos/el-meson-del-marinero-1.jpg">El Mesón del Marinero</a><a class="b" href="#marcas" data-img="img/marcas-fotos/la-sangucheria-1.jpg">La Sanguchera</a></div><img class="thumb" src="img/marcas-fotos/fuente-suiza-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Café y pastelería</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/dulce-luna-1.jpg">Dulce Luna</a><a class="b" href="#marcas" data-img="img/marcas-fotos/havanna-1.jpg">Havanna</a><a class="b" href="#marcas" data-img="img/marcas-fotos/sky-300-1.jpg">Sky 300</a></div><img class="thumb" src="img/marcas-fotos/dulce-luna-1.jpg" alt="" loading="lazy"></div>
+      <div class="row"><h3>Contemporánea y gourmet</h3><div class="bs"><a class="b" href="#marcas" data-img="img/marcas-fotos/badass-kairos-1.jpg">Badass Kairos</a><a class="b" href="#marcas" data-img="img/marcas-fotos/kairos-garden-1.jpg">Kairos Garden</a><a class="b" href="#marcas" data-img="img/marcas-fotos/mooi-1.jpg">Mooi</a><a class="b" href="#marcas" data-img="img/marcas-fotos/enrique-tomas-1.jpg">Enrique Tomás</a></div><img class="thumb" src="img/marcas-fotos/badass-kairos-1.jpg" alt="" loading="lazy"></div>
+    </div>
+  </section>
+  <div class="preview" id="preview" aria-hidden="true"></div>
+
+  <section class="pair" aria-label="Mesas del grupo">
+    <figure class="fig f1" data-par="0.6"><div class="box ir"><img src="img/jalisco.jpg" alt="Plato mexicano de Jalisco con aguacate y decoración de Día de Muertos" loading="lazy"></div><figcaption><span>Jalisco</span><span>Cocina mexicana</span></figcaption></figure>
+    <figure class="fig f2" data-par="1.1"><div class="box ir"><img src="img/panchita-pulpo.jpg" alt="Brocheta de pulpo y pimentón con choclo y papas, plato de Panchita" loading="lazy"></div><figcaption><span>Panchita</span><span>Cocina peruana</span></figcaption></figure>
+  </section>
+
+  <section class="paths" id="alianzas">
+    <div class="lead">
+      <h2 data-split>Trabajemos juntos</h2>
+      <p class="rv">Elige tu caso y te llevamos directo al formulario.</p>
+    </div>
+    <div class="acc" id="acc">
+      <div class="acc-item open rv"><button class="sum" id="h1" aria-expanded="true" aria-controls="a1">Inversionistas<span class="pm"></span></button><div class="panel" id="a1" role="region" aria-labelledby="h1"><div><div class="body">Conversemos sobre el portafolio de marcas, su crecimiento y las oportunidades de participación.<br><a href="#contacto" data-pick="Inversionista">Elegir esta opción</a></div></div></div></div>
+      <div class="acc-item rv"><button class="sum" id="h2" aria-expanded="false" aria-controls="a2">Franquicias y alianzas<span class="pm"></span></button><div class="panel" id="a2" role="region" aria-labelledby="h2"><div><div class="body">Si tienes una marca gastronómica y buscas un socio operador en Chile, te escuchamos.<br><a href="#contacto" data-pick="Franquicia o alianza">Elegir esta opción</a></div></div></div></div>
+      <div class="acc-item rv"><button class="sum" id="h3" aria-expanded="false" aria-controls="a3">Centros comerciales<span class="pm"></span></button><div class="panel" id="a3" role="region" aria-labelledby="h3"><div><div class="body">Para administradores y desarrolladores que buscan marcas con experiencia en distintos formatos.<br><a href="#contacto" data-pick="Centro comercial">Elegir esta opción</a></div></div></div></div>
+      <div class="acc-item rv"><button class="sum" id="h4" aria-expanded="false" aria-controls="a4">Talento y prensa<span class="pm"></span></button><div class="panel" id="a4" role="region" aria-labelledby="h4"><div><div class="body">Si quieres sumarte a los equipos o necesitas información del grupo para un medio, escríbenos.<br><a href="#contacto" data-pick="Talento o prensa">Elegir esta opción</a></div></div></div></div>
+    </div>
+  </section>
+
+  <section class="wide" id="wide" aria-label="Frida Kahlo, sala con mariachis">
+    <img id="wideImg" src="img/frida-sala.jpg" alt="Mariachis tocando en una sala llena de comensales en Frida Kahlo" loading="lazy">
+    <p class="t" data-split>Cada marca tiene su propia sala.</p>
+    <small>Frida Kahlo</small>
+  </section>
+
+  <section class="contact" id="contacto">
+    <div class="lead">
+      <h2 data-split>Hablemos de lo que viene.</h2>
+      <p class="rv">Cuéntanos quién eres y qué buscas. Te respondemos por correo.</p>
+    </div>
+    <form id="form" novalidate>
+      <div class="fields">
+        <fieldset>
+          <legend>Soy</legend>
+          <div class="chips">
+            <input type="radio" name="who" id="w1" value="Inversionista" checked><label for="w1">Inversionista</label>
+            <input type="radio" name="who" id="w2" value="Franquicia o alianza"><label for="w2">Franquicia o alianza</label>
+            <input type="radio" name="who" id="w3" value="Centro comercial"><label for="w3">Centro comercial</label>
+            <input type="radio" name="who" id="w4" value="Talento o prensa"><label for="w4">Talento o prensa</label>
+          </div>
+        </fieldset>
+        <div class="f2c">
+          <div class="fld" data-f="name"><label class="l" for="name">Nombre</label><input id="name" name="name" autocomplete="name" placeholder="Tu nombre y apellido"><p class="err">Escribe tu nombre.</p></div>
+          <div class="fld" data-f="mail"><label class="l" for="mail">Correo</label><input id="mail" name="mail" type="email" autocomplete="email" placeholder="nombre@empresa.com"><p class="err">Ingresa un correo válido.</p></div>
+        </div>
+        <div class="fld"><label class="l" for="org">Empresa u organización</label><input id="org" name="org" autocomplete="organization" placeholder="Opcional"></div>
+        <div class="fld" data-f="msg"><label class="l" for="msg">Mensaje</label><textarea id="msg" name="msg" placeholder="Cuéntanos en pocas líneas"></textarea><p class="err">Escribe un mensaje breve.</p></div>
+        <div class="send-row"><button class="pill solid magnetic" type="submit">Enviar mensaje</button><span class="help">Prototipo: el formulario aún no envía datos.</span></div>
+      </div>
+      <p class="ok" id="ok" role="status">Gracias. Recibimos tu mensaje y te escribiremos pronto.</p>
+    </form>
+  </section>
+</main>
+
+<footer class="foot-wrap">
+  <div class="foot">
+    <div class="c1">Parte de Grupo Los Robles.<br>Gastronomía con marcas propias y de franquicia, en Chile, Perú y Miami.</div>
+    <div class="c2"><div class="h">Explorar</div><a href="#nosotros">Nosotros</a><a href="#marcas">Marcas</a><a href="#alianzas">Alianzas</a><a href="#contacto">Contacto</a></div>
+    <div class="c3"><div class="h">Idioma</div><a href="#top">Español</a><a href="#top">English</a></div>
+  </div>
+  <div class="bigmark" id="bigmark" aria-label="Grupo Mil Sabores">Grupo Mil Sabores</div>
+  <div class="legal"><span>© Grupo Mil Sabores. Prototipo de diseño.</span><span>Políticas y legales</span></div>
+</footer>
+
+<script>
+(function(){
+  var body=document.body, doc=document.documentElement;
+  var MOTION=doc.classList.contains('js');       /* GSAP cargó y no hay reduced-motion */
+  var $=function(id){return document.getElementById(id)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+  /* ===== Utilidades de división de texto ===== */
+  function splitChars(el,text){
+    el.textContent='';var out=[];
+    text.split('').forEach(function(c){var s=document.createElement('span');s.className='ch';s.setAttribute('aria-hidden','true');s.textContent=c===' '?' ':c;el.appendChild(s);out.push(s)});
+    return out;
+  }
+  function splitWords(el){
+    var label=el.textContent.trim();el.setAttribute('aria-label',label);
+    var ws=label.split(/\s+/);el.textContent='';
+    ws.forEach(function(w,i){var m=document.createElement('span');m.className='wm';m.setAttribute('aria-hidden','true');var n=document.createElement('span');n.className='wi';n.textContent=w;m.appendChild(n);el.appendChild(m);if(i<ws.length-1)el.appendChild(document.createTextNode(' '))});
+    return $$('.wi',el);
+  }
+
+  /* ===== Nombre gigante (se parte en letras y se ajusta al ancho) ===== */
+  var wm=$('wordmark'), wmt=$('wmText'), bm=$('bigmark'), bmi=document.createElement('span');
+  var wmChars=splitChars(wmt,'Grupo Mil Sabores');
+  /* Copia blanca del nombre: se ve sobre la foto; la oscura se ve sobre el fondo blanco (como Kinn) */
+  var wmw=$('wmw'),wmW=null;
+  if(MOTION){
+    wmW=wm.cloneNode(true);wmW.removeAttribute('id');wmW.setAttribute('aria-hidden','true');wmW.removeAttribute('aria-label');
+    wmW.className='wordmark wm-w';wmW.querySelector('#wmText').removeAttribute('id');wmw.appendChild(wmW);
+    wmChars=wmChars.concat(Array.prototype.slice.call(wmW.querySelectorAll('.ch')));
+  }
+  bm.textContent='';bmi.style.cssText='display:inline-block;white-space:nowrap';bm.appendChild(bmi);
+  var bmChars=splitChars(bmi,'Grupo Mil Sabores');
+  function fit(el,inner){
+    var cs=getComputedStyle(el),avail=el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+    el.style.fontSize='100px';var w=inner.getBoundingClientRect().width||inner.scrollWidth;
+    if(w>0)el.style.fontSize=(100*avail/w*0.995)+'px';
+  }
+  function doFit(){fit(wm,wmt);fit(bm,bmi);if(wmW){wmW.style.fontSize=wm.style.fontSize;wmw.style.setProperty('--wmh',wm.offsetHeight+'px')}}
+  doFit();
+  (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(function(){doFit();if(window.ScrollTrigger)ScrollTrigger.refresh()});
+  window.addEventListener('resize',doFit);
+
+  /* ===== Cabecera blanca sobre la foto / enlace activo ===== */
+  var head=$('head'),hero=$('heroImg');
+  new IntersectionObserver(function(es){es.forEach(function(e){head.classList.toggle('on-dark',e.isIntersecting)})},{rootMargin:'0px 0px -'+(window.innerHeight-70)+'px 0px'}).observe(hero);
+  var links={};$$('.head nav a.lnk').forEach(function(a){links[a.getAttribute('href').slice(1)]=a});
+  var so=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){Object.keys(links).forEach(function(k){links[k].classList.toggle('cur',k===e.target.id)})}})},{rootMargin:'-40% 0px -55% 0px'});
+  Object.keys(links).concat(['contacto']).forEach(function(k){var s=$(k);if(s)so.observe(s)});
+
+  /* ===== Carrusel: duplicar para bucle ===== */
+  var track=$('logoTrack');track.insertAdjacentHTML('beforeend',track.innerHTML);
+  Array.prototype.slice.call(track.children,track.children.length/2).forEach(function(i){i.setAttribute('aria-hidden','true');var im=i.querySelector('img');if(im)im.alt=''});
+
+  /* ===== Rutas (acordeón accesible) ===== */
+  var items=$$('#acc .acc-item');
+  function openItem(it,open){
+    it.classList.toggle('open',open);it.querySelector('.sum').setAttribute('aria-expanded',open);
+    if(open&&MOTION)gsap.fromTo(it.querySelectorAll('.body'),{y:14,opacity:0},{y:0,opacity:1,duration:.7,delay:.12,ease:'expo.out',overwrite:true});
+  }
+  items.forEach(function(it){it.querySelector('.sum').addEventListener('click',function(){
+    var was=it.classList.contains('open');items.forEach(function(o){openItem(o,false)});if(!was)openItem(it,true);
+    if(MOTION)setTimeout(function(){ScrollTrigger.refresh()},700);
+  })});
+  $$('[data-pick]').forEach(function(a){a.addEventListener('click',function(){var v=a.dataset.pick;$$('input[name=who]').forEach(function(i){i.checked=(i.value===v)})})});
+
+  /* ===== Formulario ===== */
+  var form=$('form');
+  function bad(name,on){var f=form.querySelector('[data-f='+name+']');f.classList.toggle('bad',on);if(on&&MOTION)gsap.fromTo(f,{x:-7},{x:0,duration:.7,ease:'elastic.out(1,.35)'});return on}
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    var n=form.elements.name.value.trim(),m=form.elements.mail.value.trim(),g=form.elements.msg.value.trim();
+    var e1=bad('name',!n),e2=bad('mail',!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)),e3=bad('msg',!g);
+    if(e1||e2||e3){var f=form.querySelector('.bad input,.bad textarea');if(f)f.focus();return}
+    form.classList.add('sent');
+    if(MOTION)gsap.fromTo('#ok',{y:20,opacity:0},{y:0,opacity:1,duration:.9,ease:'expo.out'});
+  });
+  form.addEventListener('input',function(e){var f=e.target.closest('.fld');if(f)f.classList.remove('bad')});
+
+  /* ===== Menú móvil ===== */
+  var btn=$('menuBtn'),ov=$('overlay'),lenis=null;
+  function setMenu(o){body.classList.toggle('menu-open',o);btn.setAttribute('aria-expanded',o);ov.setAttribute('aria-hidden',!o);btn.textContent=o?'Cerrar':'Menú';if(lenis)o?lenis.stop():lenis.start()}
+  btn.addEventListener('click',function(){setMenu(!body.classList.contains('menu-open'))});
+  ov.addEventListener('click',function(e){if(e.target.tagName==='A')setMenu(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')setMenu(false)});
+
+  /* ===== Vista previa del cursor en la lista de cocinas ===== */
+  var pv=$('preview'),rowsEl=$('rows');
+  if(window.matchMedia('(hover:hover) and (min-width:901px)').matches){
+    var pis=[],qx,qy;
+    if(MOTION){gsap.set(pv,{xPercent:0,scale:.88});qx=gsap.quickTo(pv,'x',{duration:.6,ease:'power3.out'});qy=gsap.quickTo(pv,'y',{duration:.6,ease:'power3.out'})}
+    $$('.b',rowsEl).forEach(function(r){
+      var d=document.createElement('div'),im=document.createElement('img');im.alt='';
+      d.className='pi';im.src=r.dataset.img;
+      d.appendChild(im);pv.appendChild(d);pis.push(d);
+      function pos(e){var x=e.clientX+28,y=e.clientY-pv.offsetHeight/2;if(qx){qx(x);qy(y)}else{pv.style.transform='translate('+x+'px,'+y+'px)'}}
+      r.addEventListener('mouseenter',function(e){
+        pis.forEach(function(x){x.classList.remove('on')});d.classList.add('on');
+        if(MOTION){gsap.set(pv,{x:e.clientX+28,y:e.clientY-pv.offsetHeight/2});gsap.to(pv,{opacity:1,scale:1,duration:.5,ease:'expo.out',overwrite:'auto'})}else{pos(e);pv.style.opacity=1}});
+      r.addEventListener('mouseleave',function(){if(MOTION)gsap.to(pv,{opacity:0,scale:.88,duration:.35,ease:'power2.in',overwrite:'auto'});else pv.style.opacity=0});
+      r.addEventListener('mousemove',pos);
+    });
+  }
+
+  /* ============================================================
+     MOTION: todo lo que sigue solo corre si GSAP cargó y no hay
+     reduced-motion. Sin esto la página ya es completa y legible.
+     ============================================================ */
+  if(!MOTION){var c0=$('curtain');if(c0)c0.remove();return}
+
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ignoreMobileResize:true});
+
+  /* --- Smooth scroll (Lenis) integrado al ticker de GSAP --- */
+  if(window.Lenis){
+    lenis=new Lenis({lerp:.1,wheelMultiplier:1,smoothWheel:true});
+    lenis.on('scroll',ScrollTrigger.update);
+    gsap.ticker.add(function(t){lenis.raf(t*1000)});
+    gsap.ticker.lagSmoothing(0);
+    lenis.stop();                                   /* bloqueado mientras dura la cortina */
+    $$('a[href^="#"]').forEach(function(a){a.addEventListener('click',function(e){
+      var id=a.getAttribute('href');if(id.length<2)return;var t=document.querySelector(id);if(!t)return;
+      e.preventDefault();lenis.scrollTo(id==='#top'?0:t,{offset:-70,duration:1.5,easing:function(x){return 1-Math.pow(1-x,4)}})});});
+  }
+
+  /* --- 1. Entrada: cortina magenta sube, foto se asienta, nombre sube letra a letra --- */
+  var curtain=$('curtain'),cimg=curtain.querySelector('img');
+  var heroImg=$('stack');
+  gsap.set(wmChars,{yPercent:115});
+  gsap.set('#nav > *',{y:-14,opacity:0});
+  gsap.set(heroImg,{scale:1.2});
+  var intro=gsap.timeline({paused:true,defaults:{ease:'expo.out'},onComplete:function(){curtain.remove();if(lenis)lenis.start();ScrollTrigger.refresh();started=true;heroResume()}});
+  intro.fromTo(cimg,{y:18,opacity:0},{y:0,opacity:1,duration:.9},.1)
+       .to(cimg,{y:-12,opacity:0,duration:.5,ease:'power2.in'},1.35)
+       .to(curtain,{yPercent:-100,duration:1.15,ease:'expo.inOut'},1.5)
+       .to(heroImg,{scale:1,duration:2.2},1.55)
+       .to(wmChars,{yPercent:0,duration:1.3,stagger:.04},2.0)
+       .to('#nav > *',{y:0,opacity:1,duration:.8,stagger:.06},2.15)
+       .fromTo('.hr',{y:22,opacity:0},{y:0,opacity:1,duration:.9,stagger:.1},2.4);
+
+  /* La cortina cubre la espera: así el nombre gigante no cambia de tamaño a mitad de la entrada */
+  var fontsReady=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();
+  Promise.race([fontsReady,new Promise(function(r){setTimeout(r,2200)})]).then(function(){doFit();intro.play()});
+
+  /* --- 1b. Hero: banco de imágenes. Cambia cada 0,5 s con un barrido vertical rápido ---
+         Motivo: mostrar la amplitud de marcas del grupo en los primeros segundos.
+         Accesibilidad: botón Pausar, se detiene fuera de pantalla y con la pestaña oculta. */
+  var BANK=[["La Mar"],["Panchita"],["Jalisco"],["Osaka"],["Frida Kahlo"],["Barra Chalaca"],["La Mar"],["Escondido by Japonés"],["Panchita"],["El Japonés"],["Osaka"],["La Mar"],["La Argentina"]];
+  var stackEl=$('stack'),capEl=$('heroCap'),playBtn=$('heroPlay');
+  var frames=[stackEl.querySelector('.fr')],cur=0,zTop=1,playing=true,inView=true,heroTimer=null,cadence=.5,started=false;
+  frames[0].ready=true;
+  function buildBank(){
+    if(frames.length>1)return;
+    BANK.forEach(function(b,i){
+      var n=('0'+(i+2)).slice(-2);
+      var pic=document.createElement('picture');pic.className='fr';pic.dataset.brand=b[0];
+      pic.innerHTML='<source media="(max-width:900px)" srcset="img/hero/m'+n+'.jpg"><img src="img/hero/h'+n+'.jpg" alt="" decoding="async">';
+      var im=pic.querySelector('img');im.addEventListener('load',function(){pic.ready=true});
+      stackEl.appendChild(pic);frames.push(pic);
+    });
+  }
+  function nextReady(){for(var k=1;k<=frames.length;k++){var j=(cur+k)%frames.length;if(frames[j].ready)return j}return cur}
+  function heroStep(){
+    var n=nextReady();
+    if(n!==cur){
+      var f=frames[n];zTop++;f.style.zIndex=zTop;
+      gsap.fromTo(f,{opacity:0},{opacity:1,duration:.3,ease:'power1.out',overwrite:true});
+      gsap.fromTo(f.querySelector('img'),{scale:1.05},{scale:1,duration:.8,ease:'power2.out',overwrite:true});
+      capEl.textContent=f.dataset.brand;cur=n;
+    }
+    heroTimer=gsap.delayedCall(cadence,heroStep);
+  }
+  function heroHalt(){if(heroTimer){heroTimer.kill();heroTimer=null}}
+  window.heroResume=function(){heroHalt();if(started&&playing&&inView&&!document.hidden){buildBank();heroTimer=gsap.delayedCall(cadence,heroStep)}};
+  playBtn.addEventListener('click',function(){
+    playing=!playing;playBtn.setAttribute('aria-pressed',!playing);playBtn.textContent=playing?'Pausar':'Reanudar';
+    playing?heroResume():heroHalt();
+  });
+  ScrollTrigger.create({trigger:hero,start:'top bottom',end:'bottom top',onToggle:function(self){inView=self.isActive;inView?heroResume():heroHalt()}});
+  document.addEventListener('visibilitychange',function(){document.hidden?heroHalt():heroResume()});
+  if(document.readyState==='complete')setTimeout(buildBank,300);else window.addEventListener('load',function(){setTimeout(buildBank,300)});
+
+  /* --- 2. Logo chico en cabecera: aparece cuando el nombre gigante ya salió (como Kinn) --- */
+  ScrollTrigger.create({trigger:wmw,start:'bottom top+=70',
+    onEnter:function(){gsap.to('#logo',{opacity:1,y:0,duration:.6,ease:'power2.out',overwrite:true})},
+    onLeaveBack:function(){gsap.to('#logo',{opacity:0,duration:.4,overwrite:true})}});
+  gsap.set('#logo',{y:-8});
+
+  /* --- 2b. Nombre gigante: sube desde dentro de la foto y cambia de blanco a oscuro al cruzar su borde --- */
+  if(wmW){
+    var wmH=0;
+    gsap.to([wm,wmW],{y:function(){wmH=wm.offsetHeight;return wmH*1.04},ease:'none',
+      scrollTrigger:{trigger:hero,start:'top top',end:'bottom top+=60',scrub:.6,invalidateOnRefresh:true}});
+    gsap.ticker.add(function(){
+      var H=wm.offsetHeight||1,top=wm.getBoundingClientRect().top,d=Math.max(0,Math.min(H,hero.getBoundingClientRect().bottom-top));
+      wmW.style.clipPath='inset(0 0 '+(H-d).toFixed(1)+'px 0)';
+      wm.style.clipPath='inset('+d.toFixed(1)+'px 0 0 0)';
+    });
+  }
+
+  /* --- 3. Paralaje de la foto hero (scrub 0 -> 40% como Kinn, suavizado) --- */
+  gsap.to(heroImg,{yPercent:9,ease:'none',scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}});
+
+  /* --- 4. Textos grandes: se oscurecen palabra por palabra con el scroll (scrub) --- */
+  $$('[data-words]').forEach(function(p){
+    var words=p.textContent.trim().split(/\s+/);p.setAttribute('aria-label',words.join(' '));p.textContent='';
+    var ws=words.map(function(w,i){var s=document.createElement('span');s.className='w';s.setAttribute('aria-hidden','true');s.textContent=w;p.appendChild(s);if(i<words.length-1)p.appendChild(document.createTextNode(' '));return s});
+    gsap.fromTo(ws,{color:'#cfcfcf'},{color:'#111',ease:'none',stagger:.12,scrollTrigger:{trigger:p,start:'top 82%',end:'bottom 50%',scrub:.6}});
+  });
+
+  /* --- 5. Titulares: palabra por palabra detrás de una máscara --- */
+  $$('[data-split]').forEach(function(h){
+    var ws=splitWords(h);
+    gsap.from(ws,{yPercent:115,duration:1.2,stagger:.08,ease:'expo.out',scrollTrigger:{trigger:h,start:'top 88%',once:true}});
+  });
+
+  /* --- 6. Reveal general (fade + subida) con lotes --- */
+  ScrollTrigger.batch('.rv',{start:'top 90%',once:true,onEnter:function(b){gsap.fromTo(b,{y:34,opacity:0},{y:0,opacity:1,duration:1.1,stagger:.1,ease:'expo.out',overwrite:true})}});
+
+  /* --- 7. Carrusel de logos: GSAP, acelera y se invierte con la velocidad del scroll, pausa al pasar el cursor --- */
+  var loop=gsap.to(track,{xPercent:-50,duration:80,ease:'none',repeat:-1});
+  var resetT;
+  ScrollTrigger.create({trigger:'#brands',start:'top bottom',end:'bottom top',onUpdate:function(self){
+    var v=self.getVelocity(),k=gsap.utils.clamp(-8,8,v/350);
+    gsap.to(loop,{timeScale:1+k*1.2,duration:.35,ease:'power2.out',overwrite:true});
+    clearTimeout(resetT);resetT=setTimeout(function(){gsap.to(loop,{timeScale:1,duration:1.2,ease:'power2.out',overwrite:true})},120);
+  }});
+  var bs=$('brands');
+  bs.addEventListener('mouseenter',function(){gsap.to(loop,{timeScale:0,duration:.6,ease:'power2.out',overwrite:true})});
+  bs.addEventListener('mouseleave',function(){gsap.to(loop,{timeScale:1,duration:.8,ease:'power2.out',overwrite:true})});
+
+  /* --- 8. Cifras: la línea se dibuja y los números cuentan --- */
+  $$('.stats [data-line]').forEach(function(l,i){gsap.fromTo(l,{'--s':0},{'--s':1,duration:1.4,delay:i*.08,ease:'expo.inOut',scrollTrigger:{trigger:l,start:'top 90%',once:true}})});
+  $$('[data-count]').forEach(function(el){
+    var end=+el.dataset.count,o={v:0};el.textContent='0';
+    ScrollTrigger.create({trigger:el,start:'top 88%',once:true,onEnter:function(){gsap.to(o,{v:end,duration:2.2,ease:'power3.out',onUpdate:function(){el.textContent=Math.round(o.v)}})}});
+  });
+
+  /* --- 9. Lista de cocinas: cada línea se dibuja y el título sube --- */
+  ScrollTrigger.batch('#rows .row',{start:'top 92%',once:true,
+    onEnter:function(b){
+      gsap.fromTo(b,{'--s':0},{'--s':1,duration:1.2,stagger:.1,ease:'expo.inOut'});
+      gsap.fromTo(b.map(function(r){return r.children[0]}).concat(b.map(function(r){return r.children[1]})),{y:26,opacity:0},{y:0,opacity:1,duration:1,stagger:.05,ease:'expo.out'});
+    }});
+  gsap.set('#rows .row',{'--s':0});gsap.set('#rows .row h3, #rows .row .bs',{opacity:0});
+
+  /* --- 10. Imágenes: se destapan con clip-path + escala, y flotan a distinta velocidad (paralaje) --- */
+  $$('.ir').forEach(function(box){
+    var img=box.querySelector('img');
+    gsap.set(box,{clipPath:'inset(100% 0% 0% 0%)'});gsap.set(img,{scale:1.3});
+    ScrollTrigger.create({trigger:box,start:'top 88%',once:true,onEnter:function(){
+      gsap.to(box,{clipPath:'inset(0% 0% 0% 0%)',duration:1.5,ease:'expo.inOut'});
+      gsap.to(img,{scale:1,duration:2,ease:'expo.out'});}});
+  });
+  var mm=gsap.matchMedia();
+  mm.add('(min-width: 768px)',function(){
+    $$('[data-par]').forEach(function(f){
+      var s=parseFloat(f.dataset.par);                    /* velocidad relativa: 0.6 lento, 1.1 rápido (como los tiles de Kinn) */
+      gsap.fromTo(f,{y:s*90},{y:-s*90,ease:'none',scrollTrigger:{trigger:f,start:'top bottom',end:'bottom top',scrub:true}});
+    });
+  });
+
+  /* --- 11. Imagen ancha: paralaje interno + zoom que se asienta --- */
+  gsap.fromTo('#wideImg',{yPercent:-6,scale:1.15},{yPercent:6,scale:1,ease:'none',scrollTrigger:{trigger:'#wide',start:'top bottom',end:'bottom top',scrub:true}});
+
+  /* --- 12. Pie: el nombre gigante sube letra a letra --- */
+  gsap.set(bmChars,{yPercent:115});
+  ScrollTrigger.create({trigger:bm,start:'top 95%',once:true,onEnter:function(){gsap.to(bmChars,{yPercent:0,duration:1.3,stagger:.04,ease:'expo.out'})}});
+
+  /* --- 13. Botones magnéticos (solo con puntero fino) --- */
+  if(window.matchMedia('(hover:hover) and (pointer:fine)').matches){
+    $$('.magnetic').forEach(function(b){
+      var qx=gsap.quickTo(b,'x',{duration:.5,ease:'power3.out'}),qy=gsap.quickTo(b,'y',{duration:.5,ease:'power3.out'});
+      b.addEventListener('mousemove',function(e){var r=b.getBoundingClientRect();qx((e.clientX-r.left-r.width/2)*.28);qy((e.clientY-r.top-r.height/2)*.4)});
+      b.addEventListener('mouseleave',function(){qx(0);qy(0)});
+    });
+  }
+
+  /* Seguridad: si algo falla al cargar, la cortina nunca bloquea la página */
+  setTimeout(function(){if(curtain.parentNode){curtain.remove();if(lenis)lenis.start()}},9000);
+  window.addEventListener('load',function(){ScrollTrigger.refresh()});
+})();
+</script>
+</body>
+</html>
